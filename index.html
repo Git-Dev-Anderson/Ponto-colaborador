@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Ponto</title>
+
+    <!-- Bibliotecas para exportar Excel (XLS) e PDF -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            margin: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1120px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h2 {
+            margin-top: 0;
+            margin-bottom: 12px;
+            color: #2c3e50;
+        }
+        .dados-colaborador {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px 20px;
+            margin-bottom: 12px;
+            padding: 15px;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            align-items: center;
+        }
+        .campo-nome {
+            flex: 2;
+            min-width: 240px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .campo-curto {
+            flex: 1;
+            min-width: 160px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .dados-colaborador label {
+            font-weight: bold;
+            font-size: 13px;
+            color: #334155;
+        }
+        .dados-colaborador input {
+            padding: 7px 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .controles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px 20px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background-color: #eef2f5;
+            border-radius: 6px;
+            align-items: center;
+        }
+        .controles label {
+            font-weight: bold;
+            margin-right: 5px;
+            font-size: 13px;
+        }
+        .controles input,
+        .controles select {
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background-color: #fff;
+        }
+        .acoes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+            justify-content: flex-end;
+            align-items: center;
+        }
+        button {
+            padding: 8px 14px;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        #btnExcel { background-color: #1f7a3f; }
+        #btnExcel:hover { background-color: #165a2e; }
+        #btnPdf { background-color: #b42318; }
+        #btnPdf:hover { background-color: #8a1a12; }
+        #btnImprimir { background-color: #2c3e50; }
+        #btnImprimir:hover { background-color: #1a252f; }
+        #btnLimpar { background-color: #cf222e; }
+        #btnLimpar:hover { background-color: #a40e26; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 8px 6px;
+            border-bottom: 1px solid #ddd;
+            text-align: center;
+        }
+        th {
+            background-color: #2c3e50;
+            color: white;
+            font-size: 14px;
+        }
+        .fim-de-semana {
+            background-color: #f9f0f0;
+            color: #777;
+        }
+        input[type="time"] {
+            padding: 4px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .saldo {
+            font-weight: bold;
+            width: 90px;
+            text-align: center;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 5px;
+            background-color: #fafafa;
+        }
+        .positivo {
+            color: #1a7f37;
+            background-color: #e6f4ea;
+            border-color: #b7dfc2;
+        }
+        .negativo {
+            color: #cf222e;
+            background-color: #fce8e6;
+            border-color: #f5c2c0;
+        }
+        .tolerancia {
+            color: #b58900;
+            background-color: #fff8db;
+            border-color: #f0d77b;
+        }
+        .neutro {
+            color: #555;
+        }
+        .legenda {
+            margin-top: 12px;
+            font-size: 12px;
+            color: #555;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .legenda span.cor {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+            vertical-align: middle;
+            margin-right: 4px;
+            border: 1px solid #ccc;
+        }
+        .resumo {
+            margin-top: 15px;
+            text-align: right;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        @media print {
+            body { background: #fff; margin: 0; }
+            .container { box-shadow: none; padding: 0; max-width: 100%; }
+            .controles, .acoes { display: none !important; }
+            .dados-colaborador { background: transparent; border: 1px solid #ccc; padding: 8px 10px; margin-bottom: 10px; }
+            .dados-colaborador input { border: none; padding: 0; font-size: 12px; font-weight: bold; }
+            input[type="time"], .saldo { border: none; background: transparent; font-size: 12px; }
+            th, td { padding: 4px 3px; font-size: 12px; border: 1px solid #ccc; }
+            th { background-color: #2c3e50 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .fim-de-semana { background-color: #f2f2f2 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 id="tituloPagina">Controle de Ponto</h2>
+
+    <!-- Dados do Colaborador -->
+    <div class="dados-colaborador">
+        <div class="campo-nome">
+            <label for="nomeColaborador">Nome do colaborador:</label>
+            <input type="text" id="nomeColaborador" placeholder="Digite o nome completo">
+        </div>
+        <div class="campo-curto">
+            <label for="cpfColaborador">CPF:</label>
+            <input type="text" id="cpfColaborador" maxlength="14" placeholder="000.000.000-00">
+        </div>
+        <div class="campo-curto">
+            <label for="matriculaColaborador">Matrícula:</label>
+            <input type="text" id="matriculaColaborador" placeholder="Ex: 12345">
+        </div>
+    </div>
+
+    <!-- Controles de Referência -->
+    <div class="controles">
+        <div>
+            <label for="dataReferencia">Data inicial:</label>
+            <input type="date" id="dataReferencia">
+        </div>
+        <div>
+            <label for="entradaRef">Entrada ref.:</label>
+            <input type="time" id="entradaRef" value="07:00">
+        </div>
+        <div>
+            <label for="almocoRef">Duração almoço ref.:</label>
+            <input type="time" id="almocoRef" value="01:00">
+        </div>
+        <div>
+            <label for="saidaRef">Saída ref.:</label>
+            <input type="time" id="saidaRef" value="19:00">
+        </div>
+        <div>
+            <label for="qtdDias">Quantidade de linhas:</label>
+            <select id="qtdDias">
+                <option value="28">28 dias</option>
+                <option value="29">29 dias</option>
+                <option value="30" selected>30 dias</option>
+                <option value="31">31 dias</option>
+                <option value="mes">Mês inteiro (auto)</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Barra de Ações -->
+    <div class="acoes">
+        <button type="button" id="btnExcel">Exportar XLS</button>
+        <button type="button" id="btnPdf">Exportar PDF</button>
+        <button type="button" id="btnImprimir">Imprimir</button>
+        <button type="button" id="btnLimpar">Limpar</button>
+    </div>
+
+    <form id="formPonto">
+        <table>
+            <thead>
+                <tr>
+                    <th>Dia</th>
+                    <th>Data</th>
+                    <th>Entrada</th>
+                    <th>Almoço</th>
+                    <th>Retorno</th>
+                    <th>Saída</th>
+                    <th>Saldo</th>
+                </tr>
+            </thead>
+            <tbody id="tabelaCorpo"></tbody>
+        </table>
+    </form>
+
+    <div class="legenda">
+        <div><span class="cor" style="background:#e6f4ea;border-color:#b7dfc2;"></span>Saldo positivo (credor)</div>
+        <div><span class="cor" style="background:#fce8e6;border-color:#f5c2c0;"></span>Saldo negativo (devedor)</div>
+        <div><span class="cor" style="background:#fff8db;border-color:#f0d77b;"></span>Entrada dentro da tolerância (±5 min) sem desvios em almoço/saída</div>
+    </div>
+
+    <div class="resumo">
+        Saldo Total Acumulado: <span id="saldoTotal" class="neutro">00:00</span>
+    </div>
+</div>
+
+<script>
+    const diasSemana = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+    const tituloPagina = document.getElementById('tituloPagina');
+    const nomeInput = document.getElementById('nomeColaborador');
+    const cpfInput = document.getElementById('cpfColaborador');
+    const matriculaInput = document.getElementById('matriculaColaborador');
+    const dataRefInput = document.getElementById('dataReferencia');
+    const entradaRefInput = document.getElementById('entradaRef');
+    const almocoRefInput = document.getElementById('almocoRef');
+    const saidaRefInput = document.getElementById('saidaRef');
+    const qtdDiasSelect = document.getElementById('qtdDias');
+
+    const btnLimpar = document.getElementById('btnLimpar');
+    const btnExcel = document.getElementById('btnExcel');
+    const btnPdf = document.getElementById('btnPdf');
+    const btnImprimir = document.getElementById('btnImprimir');
+
+    const tabelaCorpo = document.getElementById('tabelaCorpo');
+    const saldoTotalSpan = document.getElementById('saldoTotal');
+
+    // Máscara CPF
+    cpfInput.addEventListener('input', (e) => {
+        let v = e.target.value.replace(/\D/g, '').slice(0, 11);
+        v = v.replace(/(\d{3})(\d)/, '$1.$2');
+        v = v.replace(/(\d{3})(\d)/, '$1.$2');
+        v = v.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+        e.target.value = v;
+    });
+
+    function dataHojeISO() {
+        const hoje = new Date();
+        return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+    }
+
+    dataRefInput.value = dataHojeISO();
+
+    function diasNoMes(anoRef, mes1a12) {
+        return new Date(anoRef, mes1a12, 0).getDate();
+    }
+
+    function obterTotalLinhas() {
+        if (qtdDiasSelect.value === 'mes' && dataRefInput.value) {
+            const [anoRef, mesRef] = dataRefInput.value.split('-').map(Number);
+            return diasNoMes(anoRef, mesRef);
+        }
+        return Number(qtdDiasSelect.value) || 30;
+    }
+
+    function criarLinhas() {
+        const total = obterTotalLinhas();
+        tituloPagina.textContent = `Controle de Ponto (${total} dias)`;
+        tabelaCorpo.innerHTML = '';
+
+        for (let i = 0; i < total; i++) {
+            const tr = document.createElement('tr');
+            tr.id = `linha-${i}`;
+            tr.innerHTML = `
+                <td id="dia-semana-${i}">-</td>
+                <td id="data-str-${i}">-</td>
+                <td><input type="time" id="entrada-${i}" name="entrada_${i}" oninput="calcularLinha(${i})"></td>
+                <td><input type="time" id="almoco-${i}" name="almoco_${i}" oninput="calcularLinha(${i})"></td>
+                <td><input type="time" id="retorno-${i}" name="retorno_${i}" oninput="calcularLinha(${i})"></td>
+                <td><input type="time" id="saida-${i}" name="saida_${i}" oninput="calcularLinha(${i})"></td>
+                <td><input type="text" id="saldo-${i}" name="saldo_${i}" class="saldo neutro" readonly placeholder="00:00"></td>
+            `;
+            tabelaCorpo.appendChild(tr);
+        }
+        atualizarDatas();
+    }
+
+    function atualizarDatas() {
+        if (!dataRefInput.value) return;
+        const total = tabelaCorpo.querySelectorAll('tr').length;
+        const [anoRef, mesRef, diaRef] = dataRefInput.value.split('-').map(Number);
+
+        for (let i = 0; i < total; i++) {
+            const dataAtual = new Date(anoRef, mesRef - 1, diaRef + i);
+            const diaSemanaIndex = dataAtual.getDay();
+            const d = String(dataAtual.getDate()).padStart(2, '0');
+            const m = String(dataAtual.getMonth() + 1).padStart(2, '0');
+            const a = dataAtual.getFullYear();
+
+            document.getElementById(`dia-semana-${i}`).textContent = diasSemana[diaSemanaIndex];
+            document.getElementById(`data-str-${i}`).textContent = `${d}/${m}/${a}`;
+
+            const tr = document.getElementById(`linha-${i}`);
+            tr.classList.toggle('fim-de-semana', diaSemanaIndex === 0 || diaSemanaIndex === 6);
+        }
+    }
+
+    function paraMinutos(horaStr) {
+        if (!horaStr) return null;
+        const [h, m] = horaStr.split(':').map(Number);
+        return h * 60 + m;
+    }
+
+    function formatarMinutos(minutos) {
+        const sinal = minutos < 0 ? '-' : (minutos > 0 ? '+' : '');
+        const absMin = Math.abs(minutos);
+        const h = String(Math.floor(absMin / 60)).padStart(2, '0');
+        const m = String(absMin % 60).padStart(2, '0');
+        return `${sinal}${h}:${m}`;
+    }
+
+    // Entrada: tolerância de ±5 min (não entra no saldo se |diff| <= 5)
+    // Almoço e Saída: sem tolerância (toda diferença entra no saldo)
+    function calcularLinha(i) {
+        const entrada = paraMinutos(document.getElementById(`entrada-${i}`).value);
+        const almoco = paraMinutos(document.getElementById(`almoco-${i}`).value);
+        const retorno = paraMinutos(document.getElementById(`retorno-${i}`).value);
+        const saida = paraMinutos(document.getElementById(`saida-${i}`).value);
+
+        const refEntrada = paraMinutos(entradaRefInput.value);
+        const refAlmocoDuracao = paraMinutos(almocoRefInput.value);
+        const refSaida = paraMinutos(saidaRefInput.value);
+
+        const saldoInput = document.getElementById(`saldo-${i}`);
+        saldoInput.classList.remove('positivo', 'negativo', 'tolerancia', 'neutro');
+
+        const temEntrada = entrada !== null && refEntrada !== null;
+        const temAlmoco = almoco !== null && retorno !== null && refAlmocoDuracao !== null;
+        const temSaida = saida !== null && refSaida !== null;
+
+        if (temEntrada || temAlmoco || temSaida) {
+            let saldoEntrada = 0;
+            let entradaDentroTolerancia = false;
+
+            if (temEntrada) {
+                const diffEntrada = refEntrada - entrada;
+                if (Math.abs(diffEntrada) <= 5) {
+                    saldoEntrada = 0;
+                    entradaDentroTolerancia = true;
+                } else {
+                    saldoEntrada = diffEntrada;
+                }
+            }
+
+            let saldoAlmoco = 0;
+            if (temAlmoco) {
+                const duracaoRealAlmoco = retorno - almoco;
+                saldoAlmoco = refAlmocoDuracao - duracaoRealAlmoco;
+            }
+
+            let saldoSaida = 0;
+            if (temSaida) {
+                saldoSaida = saida - refSaida;
+            }
+
+            const saldoTotalLinha = saldoEntrada + saldoAlmoco + saldoSaida;
+            saldoInput.value = formatarMinutos(saldoTotalLinha);
+            saldoInput.dataset.minutos = saldoTotalLinha;
+
+            if (saldoTotalLinha > 0) {
+                saldoInput.classList.add('positivo');
+            } else if (saldoTotalLinha < 0) {
+                saldoInput.classList.add('negativo');
+            } else if (entradaDentroTolerancia && saldoAlmoco === 0 && saldoSaida === 0) {
+                saldoInput.classList.add('tolerancia');
+            } else {
+                saldoInput.classList.add('neutro');
+            }
+        } else {
+            saldoInput.value = '';
+            saldoInput.dataset.minutos = '';
+            saldoInput.classList.add('neutro');
+        }
+
+        calcularTotalGeral();
+    }
+
+    function calcularTotalGeral() {
+        const total = tabelaCorpo.querySelectorAll('tr').length;
+        let totalMinutos = 0;
+
+        for (let i = 0; i < total; i++) {
+            const saldoInput = document.getElementById(`saldo-${i}`);
+            if (saldoInput.dataset.minutos !== '' && saldoInput.dataset.minutos !== undefined) {
+                totalMinutos += Number(saldoInput.dataset.minutos);
+            }
+        }
+
+        saldoTotalSpan.textContent = formatarMinutos(totalMinutos);
+        saldoTotalSpan.classList.remove('positivo', 'negativo', 'neutro');
+        saldoTotalSpan.classList.add(totalMinutos > 0 ? 'positivo' : totalMinutos < 0 ? 'negativo' : 'neutro');
+    }
+
+    function recalcularTodas() {
+        const total = tabelaCorpo.querySelectorAll('tr').length;
+        for (let i = 0; i < total; i++) calcularLinha(i);
+    }
+
+    function recriarTabelaPreservandoDados() {
+        const linhasAntigas = tabelaCorpo.querySelectorAll('tr').length;
+        const backup = [];
+        for (let i = 0; i < linhasAntigas; i++) {
+            backup.push({
+                entrada: document.getElementById(`entrada-${i}`)?.value || '',
+                almoco: document.getElementById(`almoco-${i}`)?.value || '',
+                retorno: document.getElementById(`retorno-${i}`)?.value || '',
+                saida: document.getElementById(`saida-${i}`)?.value || ''
+            });
+        }
+        criarLinhas();
+        const novoTotal = tabelaCorpo.querySelectorAll('tr').length;
+        for (let i = 0; i < Math.min(linhasAntigas, novoTotal); i++) {
+            document.getElementById(`entrada-${i}`).value = backup[i].entrada;
+            document.getElementById(`almoco-${i}`).value = backup[i].almoco;
+            document.getElementById(`retorno-${i}`).value = backup[i].retorno;
+            document.getElementById(`saida-${i}`).value = backup[i].saida;
+            calcularLinha(i);
+        }
+        calcularTotalGeral();
+    }
+
+    // Limpa todos os campos do formulário (colaborador, referências e horários)
+    function limparTudo() {
+        nomeInput.value = '';
+        cpfInput.value = '';
+        matriculaInput.value = '';
+
+        dataRefInput.value = dataHojeISO();
+        entradaRefInput.value = '07:00';
+        almocoRefInput.value = '01:00';
+        saidaRefInput.value = '19:00';
+        qtdDiasSelect.value = '30';
+
+        criarLinhas();
+
+        saldoTotalSpan.textContent = '00:00';
+        saldoTotalSpan.classList.remove('positivo', 'negativo');
+        saldoTotalSpan.classList.add('neutro');
+    }
+
+    function coletarDadosTabela() {
+        const total = tabelaCorpo.querySelectorAll('tr').length;
+        const linhas = [];
+        for (let i = 0; i < total; i++) {
+            linhas.push([
+                document.getElementById(`dia-semana-${i}`).textContent,
+                document.getElementById(`data-str-${i}`).textContent,
+                document.getElementById(`entrada-${i}`).value,
+                document.getElementById(`almoco-${i}`).value,
+                document.getElementById(`retorno-${i}`).value,
+                document.getElementById(`saida-${i}`).value,
+                document.getElementById(`saldo-${i}`).value
+            ]);
+        }
+        return linhas;
+    }
+
+    function exportarXLS() {
+        const infoColaborador = [
+            ['Colaborador:', nomeInput.value || '-', '', 'CPF:', cpfInput.value || '-', 'Matrícula:', matriculaInput.value || '-'],
+            ['Entrada ref.:', entradaRefInput.value, 'Almoço ref.:', almocoRefInput.value, 'Saída ref.:', saidaRefInput.value],
+            []
+        ];
+        const cabecalho = ['Dia', 'Data', 'Entrada', 'Almoço', 'Retorno', 'Saída', 'Saldo'];
+        const rodape = ['', '', '', '', '', 'Saldo Total Acumulado:', saldoTotalSpan.textContent];
+        const ws = XLSX.utils.aoa_to_sheet([...infoColaborador, cabecalho, ...coletarDadosTabela(), [], rodape]);
+        ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 16 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Controle de Ponto');
+        XLSX.writeFile(wb, `controle-de-ponto-${dataRefInput.value || 'export'}.xls`);
+    }
+
+    function exportarPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        doc.setFontSize(14);
+        doc.text(tituloPagina.textContent, 14, 14);
+        doc.setFontSize(9.5);
+        doc.text(`Colaborador: ${nomeInput.value || '-'}`, 14, 20);
+        doc.text(`CPF: ${cpfInput.value || '-'}   |   Matrícula: ${matriculaInput.value || '-'}   |   Ref.: ${entradaRefInput.value} às ${saidaRefInput.value} (Almoço: ${almocoRefInput.value})`, 14, 25);
+        doc.autoTable({
+            startY: 29,
+            head: [['Dia', 'Data', 'Entrada', 'Almoço', 'Retorno', 'Saída', 'Saldo']],
+            body: coletarDadosTabela(),
+            theme: 'grid',
+            styles: { fontSize: 8.5, halign: 'center' },
+            headStyles: { fillColor: [44, 62, 80], textColor: 255 },
+            margin: { left: 14, right: 14 }
+        });
+        doc.setFontSize(11);
+        doc.setFont(undefined, 'bold');
+        doc.text(`Saldo Total Acumulado: ${saldoTotalSpan.textContent}`, 14, doc.lastAutoTable.finalY + 8);
+        doc.save(`controle-de-ponto-${dataRefInput.value || 'export'}.pdf`);
+    }
+
+    dataRefInput.addEventListener('change', () => {
+        if (qtdDiasSelect.value === 'mes') recriarTabelaPreservandoDados();
+        else atualizarDatas();
+    });
+    entradaRefInput.addEventListener('change', recalcularTodas);
+    almocoRefInput.addEventListener('change', recalcularTodas);
+    saidaRefInput.addEventListener('change', recalcularTodas);
+    qtdDiasSelect.addEventListener('change', recriarTabelaPreservandoDados);
+
+    btnLimpar.addEventListener('click', limparTudo);
+    btnExcel.addEventListener('click', exportarXLS);
+    btnPdf.addEventListener('click', exportarPDF);
+    btnImprimir.addEventListener('click', () => window.print());
+
+    criarLinhas();
+</script>
+
+</body>
+</html>
